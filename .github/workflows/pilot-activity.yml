@@ -1,0 +1,41 @@
+name: pilot-activity
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: start records the pilot start (once); step performs the steps that are due
+        required: true
+        default: step
+        type: choice
+        options: [start, step]
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pilot-activity
+  cancel-in-progress: false
+
+jobs:
+  activity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Scripted synthetic activity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action || 'step' }}
+        run: |
+          set -eu
+          git config --global user.name 'arclight-signals-pilot'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          git clone -q "https://github.com/$GITHUB_REPOSITORY.git" work
+          cd work
+          python3 pilot/activity.py "$ACTION"

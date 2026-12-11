@@ -1,0 +1,3 @@
+Synthetic placeholder. This repository holds no code; the pilot's scripted
+activity appends lines to this file so that commits touch a path a reviewer
+would care about.
