@@ -7,6 +7,11 @@ Hours are counted from the start. ArcLight polls main every 600 seconds; the
 API restart of the pilot falls between hours 6 and 7. Every change is short
 synthetic text; pull requests are created, updated, closed and merged through
 the REST API with the workflow's own token. Nothing runs after hour 25.
+
+Expected on main: 16 commits reach it (1, 3, 2, PR B's 1 and its merge commit, 1 later
+replaced by the force push, its replacement, 5, 1) and 15 stay reachable after the force
+push; pull requests A (opened, updated, closed), B (opened, merged) and C (opened,
+retitled, closed); one tag.
 """
 import json
 import os
@@ -20,10 +25,12 @@ STATE_BRANCH = 'pilot-state'
 STATE_FILE = 'state.json'
 ACTIVE_HOURS = 25
 MAX_STEPS_PER_RUN = 3
+# At most five commits in one push: each new commit costs ArcLight one detail request, and the
+# pilot's hourly budget is 45 (idle polling uses 30).
 SCHEDULE = [
     (1, 'commit'), (2, 'commits3'), (3, 'pr_open_a'), (4, 'pr_update_a'), (5, 'pr_close_a'),
-    (7, 'pr_open_b'), (8, 'pr_merge_b'), (10, 'commit'), (11, 'force_push'), (12, 'tag'),
-    (14, 'burst12'), (16, 'pr_open_c'), (18, 'pr_retitle_c'), (20, 'commit'), (22, 'pr_close_c'),
+    (6, 'commits2'), (7, 'pr_open_b'), (8, 'pr_merge_b'), (10, 'commit'), (11, 'force_push'),
+    (12, 'tag'), (14, 'burst5'), (16, 'pr_open_c'), (18, 'pr_retitle_c'), (20, 'commit'), (22, 'pr_close_c'),
 ]
 
 
@@ -89,15 +96,11 @@ def open_pull(state, key, title):
 def run_step(name, state):
     if name == 'commit':
         on_main(); change('single commit'); git('push', '-q', 'origin', 'main')
-    elif name == 'commits3':
+    elif name in ('commits2', 'commits3', 'burst5'):
+        count = {'commits2': 2, 'commits3': 3, 'burst5': 5}[name]
         on_main()
-        for index in range(3):
-            change(f'one of three commits in one push ({index + 1})')
-        git('push', '-q', 'origin', 'main')
-    elif name == 'burst12':
-        on_main()
-        for index in range(12):
-            change(f'one of twelve commits in one push ({index + 1})')
+        for index in range(count):
+            change(f'commit {index + 1} of {count} in one push')
         git('push', '-q', 'origin', 'main')
     elif name == 'pr_open_a':
         open_pull(state, 'a', 'Pilot pull request A (opened, updated, closed)')
